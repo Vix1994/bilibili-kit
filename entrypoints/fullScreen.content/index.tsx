@@ -1,14 +1,16 @@
 import { hasMountElement, mount, unmount } from './utils'
 import ObservePageFullScreen from './observePageFullScreen'
-import { processPosition, processSize } from '@/utils'
+import { processData, processPosition, processSize } from '@/utils'
 import { getFeatureSettings } from '@/utils/settings'
 import type { PositionEnum, sizeEnum } from '@/constant'
+import type { DanmuDataProps } from '@/utils'
 import type { FeatureSettings } from '@/utils/settings'
 
 interface BrowserMessage {
   size?: sizeEnum
   position?: PositionEnum
   featureSettings?: FeatureSettings
+  testScData?: DanmuDataProps
 }
 
 let fullscreenScEnabled = true
@@ -37,6 +39,13 @@ const fullScreenContentScript = defineContentScript({
 
       if (msg.position)
         processPosition(msg.position)
+
+      if (msg.testScData) {
+        if (!hasMountElement())
+          mount('------测试SC启动------', { connectLive: false })
+
+        processData(msg.testScData)
+      }
     })
   },
 })

@@ -21,11 +21,16 @@ let keepLiveWS: KeepLiveWS | null
 
 let existElement: HTMLElement | null
 
+interface MountOptions {
+  connectLive?: boolean
+}
+
 export function hasMountElement() {
   return Boolean(existElement)
 }
 
-export function mount(log: string) {
+export function mount(log: string, options: MountOptions = {}) {
+  const { connectLive = true } = options
   if (isMount)
     return ALREADY_HAVE_IT
 
@@ -50,7 +55,8 @@ export function mount(log: string) {
   // setTimeout(() => {
   //   processData({ ...testData, data: { ...testData.data, time: 1000, delay: 5 } });
   // }, 1000);
-  void getInfo(currentMountId)
+  if (connectLive)
+    void getInfo(currentMountId)
 }
 
 export function unmount(log: string) {

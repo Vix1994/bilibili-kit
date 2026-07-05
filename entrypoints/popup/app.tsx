@@ -4,10 +4,11 @@ import SCList from '@/components/ScList'
 import { processData, processPosition, processSize } from '@/utils'
 import { PositionEnum } from '@/constant'
 import { DEFAULT_FEATURE_SETTINGS, getFeatureSettings, setFeatureSetting } from '@/utils/settings'
+import { createTestScData } from '@/utils/testSc'
 
-import { testData } from '@/dev/testData'
 import './app.less'
 import type { sizeEnum } from '@/constant'
+import type { DanmuDataProps } from '@/utils'
 import type { FeatureSettings } from '@/utils/settings'
 
 function App() {
@@ -16,18 +17,7 @@ function App() {
   const versionLabel = `v${browser.runtime.getManifest().version}`
 
   useEffect(() => {
-    processData({
-      ...testData,
-      data: {
-        ...testData.data,
-        time: 1200,
-        message: 'XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX',
-        user_info: {
-          ...testData.data.user_info,
-          uname: 'XXXXXXXXXXXXXXXXXXXXXX',
-        },
-      },
-    })
+    processData(createTestScData())
 
     // 获取保存的位置设置
     void (async () => {
@@ -65,6 +55,12 @@ function App() {
         await sendMessageToActiveTab({ featureSettings: nextSettings })
       })()
     }
+  }
+
+  const handleTestSc = () => {
+    const testScData = createTestScData()
+    processData(testScData)
+    void sendMessageToActiveTab({ testScData })
   }
 
   return (
@@ -114,6 +110,9 @@ function App() {
       <RadioGroup onChange={handleSizeChange} />
       <div className="divider"></div>
       <legend className="title">示例：</legend>
+      <button type="button" className="test-sc-button" onClick={handleTestSc}>
+        测试 SC
+      </button>
       <SCList scDocument={document} />
     </div>
   )
@@ -131,7 +130,12 @@ async function onChangePosition(position: PositionEnum) {
   await sendMessageToActiveTab({ position })
 }
 
-async function sendMessageToActiveTab(message: { size?: sizeEnum, position?: PositionEnum, featureSettings?: FeatureSettings }) {
+async function sendMessageToActiveTab(message: {
+  size?: sizeEnum
+  position?: PositionEnum
+  featureSettings?: FeatureSettings
+  testScData?: DanmuDataProps
+}) {
   const [tab] = await browser.tabs.query({
     active: true,
     currentWindow: true,
