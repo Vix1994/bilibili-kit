@@ -1,16 +1,17 @@
-import { getVideoDom, mount, unmount } from './utils'
+import { mount, unmount } from './utils'
 import { ALREADY_HAVE_IT } from './const'
+import { findAddedVideoElement, getVideoDom } from '@/utils/dom'
 
 let resizeObserver: ResizeObserver | null
 
-export default function ObservePageFullScreen() {
+export default function ObservePageFullScreen(canMount: () => boolean = () => true) {
   // video出现的时机
   function loop() {
     const video = getVideoDom()
     if (video) {
-      listenVideoSizeChange(video)
+      listenVideoSizeChange(video, canMount)
       // 如果切换清晰度，会销毁原本的video，然后新增video，所以原本在之前的video监听宽度已经没用了，需要重新监听
-      monitorVideo(video)
+      monitorVideo(video, canMount)
     }
     else {
       window.requestAnimationFrame(loop)
@@ -20,7 +21,7 @@ export default function ObservePageFullScreen() {
   window.requestAnimationFrame(loop)
 }
 
-function listenVideoSizeChange(video: HTMLVideoElement) {
+function listenVideoSizeChange(video: HTMLVideoElement, canMount: () => boolean) {
   let lastTimePageFullScreen = false
   resizeObserver = new ResizeObserver((entries) => {
     for (const entry of entries) {
@@ -30,7 +31,7 @@ function listenVideoSizeChange(video: HTMLVideoElement) {
           // 虽然宽度相同，但是有可能窗口resize也会进来，所以为了防止重复mount
           if (!lastTimePageFullScreen) {
             // 全屏模式下跳另一种全屏，要做校验是否已经处于全屏模式
-            if (mount('------进入了网页全屏模式------') !== ALREADY_HAVE_IT)
+            if (canMount() && mount('------进入了网页全屏模式------') !== ALREADY_HAVE_IT)
               lastTimePageFullScreen = true
           }
         }
@@ -45,7 +46,7 @@ function listenVideoSizeChange(video: HTMLVideoElement) {
   resizeObserver.observe(video)
 }
 
-function monitorVideo(video: HTMLVideoElement) {
+function monitorVideo(video: HTMLVideoElement, canMount: () => boolean) {
   const videoParent = video.parentNode
 
   // 当观察到变动时执行的回调函数
@@ -54,10 +55,10 @@ function monitorVideo(video: HTMLVideoElement) {
       if (mutation.type === 'childList') {
         for (const i of mutation.addedNodes) {
           // 遍历新增的节点，取出新增的video节点
-          const addVideoDom = getAddVideoDom(i)
+          const addVideoDom = findAddedVideoElement(i)
           if (addVideoDom) {
             resizeObserver?.disconnect()
-            listenVideoSizeChange(addVideoDom)
+            listenVideoSizeChange(addVideoDom, canMount)
           }
         }
       }
@@ -73,16 +74,4 @@ function monitorVideo(video: HTMLVideoElement) {
     childList: true,
     subtree: true,
   })
-}
-
-function getAddVideoDom(dom: Node | ChildNode): false | HTMLVideoElement {
-  if (dom.nodeName === 'VIDEO')
-    return dom as HTMLVideoElement
-
-  for (const i of dom.childNodes) {
-    const iframeDom = getAddVideoDom(i)
-    if (iframeDom)
-      return iframeDom
-  }
-  return false
 }

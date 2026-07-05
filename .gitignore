@@ -7,6 +7,9 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 DEVELOP.md
+AGENTS.md
+TODO.md
+docs/superpowers/
 
 node_modules
 .output

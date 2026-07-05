@@ -7,6 +7,8 @@ import { wbi } from './wbi'
 import SCList from '@/components/ScList'
 import type { DanmuDataProps } from '@/utils'
 import { processData } from '@/utils'
+import { getLiveRoomShortId } from '@/utils/bilibili'
+import { appendStylesheet, findFullscreenIframe, getVideoDom, getVideoFromIframe } from '@/utils/dom'
 
 // import { testData } from "@/dev/testData";
 
@@ -43,7 +45,7 @@ export function mount(log: string) {
   console.log('videoParent', videoDom?.parentNode)
   videoDom?.parentNode?.appendChild(existElement)
   root = createRoot(existElement)
-  root.render(<SCList scDocument={isInIframe ? (getVideoDomFromIframe().contentDocument as Document) : document} />)
+  root.render(<SCList scDocument={isInIframe ? (findFullscreenIframe()?.contentDocument as Document) : document} />)
 
   // setTimeout(() => {
   //   processData({ ...testData, data: { ...testData.data, time: 1000, delay: 5 } });
@@ -68,8 +70,8 @@ export function unmount(log: string) {
 
 // 有时候video在iframe里面，content-script.css的样式没法应用到里面去，所以将其应用到iframe head中
 function injectIframeCss() {
-  const videoIframe = getVideoDomFromIframe()
-  if (videoIframe?.contentDocument?.querySelector('video')) {
+  const videoIframe = findFullscreenIframe()
+  if (getVideoFromIframe(videoIframe) && videoIframe?.contentDocument) {
     console.log('--------video在iframe里面，需要手动在iframe中注入样式文件---------')
 
     console.log(
@@ -79,20 +81,16 @@ function injectIframeCss() {
     )
 
     isInIframe = true
-    const link = videoIframe.contentDocument.createElement('link')
-    link.rel = 'stylesheet'
-
-    link.href = browser.runtime.getURL(
+    appendStylesheet(videoIframe.contentDocument, browser.runtime.getURL(
       // @ts-expect-error: 实际是有的
       '/content-scripts/fullScreen.css',
-    ) // 扩展中的 CSS 文件路径
-    videoIframe.contentDocument.head.appendChild(link)
+    ))
   }
 }
 
 async function getInfo(currentMountId: number) {
   try {
-    const shortId = location.pathname.slice(1)
+    const shortId = getLiveRoomShortId(location.pathname)
     const roomInfo = await fetchJson<RoomInfo>(`https://api.live.bilibili.com/room/v1/Room/get_info?room_id=${shortId}`)
     const roomId = roomInfo?.data?.room_id || 0
     if (!roomId || !isCurrentMount(currentMountId))
@@ -161,15 +159,6 @@ async function getInfo(currentMountId: number) {
     if (isCurrentMount(currentMountId))
       console.error('初始化直播SC连接失败:', error)
   }
-}
-
-// 获取跟video的dom（B站video的父级dom结构老是变，有病的！）
-export function getVideoDom() {
-  return document.querySelector('video') || getVideoDomFromIframe()?.contentDocument?.querySelector('video')
-}
-
-function getVideoDomFromIframe() {
-  return Array.from(document.querySelectorAll('iframe')).filter(item => item.allowFullscreen)[0]
 }
 
 async function fetchJson<T>(input: RequestInfo | URL, init?: RequestInit): Promise<T> {

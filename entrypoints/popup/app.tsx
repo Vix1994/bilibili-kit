@@ -3,13 +3,17 @@ import RadioGroup from '@/components/RadioGroup'
 import SCList from '@/components/ScList'
 import { processData, processPosition, processSize } from '@/utils'
 import { PositionEnum } from '@/constant'
+import { DEFAULT_FEATURE_SETTINGS, getFeatureSettings, setFeatureSetting } from '@/utils/settings'
 
 import { testData } from '@/dev/testData'
 import './app.less'
 import type { sizeEnum } from '@/constant'
+import type { FeatureSettings } from '@/utils/settings'
 
 function App() {
   const [position, setPosition] = useState<PositionEnum>(PositionEnum.BOTTOM_LEFT)
+  const [featureSettings, setFeatureSettingsState] = useState<FeatureSettings>(DEFAULT_FEATURE_SETTINGS)
+  const versionLabel = `v${browser.runtime.getManifest().version}`
 
   useEffect(() => {
     processData({
@@ -31,9 +35,11 @@ function App() {
         const savedPosition = await storage.getItem('local:UIPosition')
         if (savedPosition && Object.values(PositionEnum).includes(savedPosition as PositionEnum))
           setPosition(savedPosition as PositionEnum)
+
+        setFeatureSettingsState(await getFeatureSettings())
       }
       catch (error) {
-        console.error('获取位置设置失败:', error)
+        console.error('获取设置失败:', error)
       }
     })()
   }, [])
@@ -50,8 +56,48 @@ function App() {
     void onChangePosition(newPosition)
   }
 
+  const handleFeatureToggle = (key: keyof FeatureSettings) => {
+    return (e: React.ChangeEvent<HTMLInputElement>) => {
+      const checked = e.target.checked
+      void (async () => {
+        const nextSettings = await setFeatureSetting(key, checked)
+        setFeatureSettingsState(nextSettings)
+        await sendMessageToActiveTab({ featureSettings: nextSettings })
+      })()
+    }
+  }
+
   return (
     <div className="popup-wrap">
+      <section className="section">
+        <div className="section-heading">
+          <legend className="title">功能开关</legend>
+          <span className="status">{versionLabel}</span>
+        </div>
+        <label className="switch-row">
+          <span>
+            <strong>全屏醒目留言</strong>
+            <small>直播间全屏时显示 SC 列表</small>
+          </span>
+          <input
+            type="checkbox"
+            checked={featureSettings.fullscreenScEnabled}
+            onChange={handleFeatureToggle('fullscreenScEnabled')}
+          />
+        </label>
+        <label className="switch-row">
+          <span>
+            <strong>评论 IP 属地</strong>
+            <small>在 B 站评论区注入 IP 属地脚本</small>
+          </span>
+          <input
+            type="checkbox"
+            checked={featureSettings.ipLocationEnabled}
+            onChange={handleFeatureToggle('ipLocationEnabled')}
+          />
+        </label>
+      </section>
+      <div className="divider"></div>
       <legend className="title">SC初始位置</legend>
       <select
         className="position-select"
@@ -85,7 +131,7 @@ async function onChangePosition(position: PositionEnum) {
   await sendMessageToActiveTab({ position })
 }
 
-async function sendMessageToActiveTab(message: { size?: sizeEnum, position?: PositionEnum }) {
+async function sendMessageToActiveTab(message: { size?: sizeEnum, position?: PositionEnum, featureSettings?: FeatureSettings }) {
   const [tab] = await browser.tabs.query({
     active: true,
     currentWindow: true,

@@ -1,7 +1,32 @@
+import { getFeatureSettings } from '@/utils/settings'
+import type { FeatureSettings } from '@/utils/settings'
+
+interface BrowserMessage {
+  featureSettings?: FeatureSettings
+}
+
+let ipLocationEnabled = true
+let scriptsInjected = false
+
 const ipLocationContentScript = defineContentScript({
   matches: ['https://*.bilibili.com/*'],
   runAt: 'document_start',
-  main() {
+  async main() {
+    ipLocationEnabled = (await getFeatureSettings()).ipLocationEnabled
+
+    browser.runtime.onMessage.addListener((message: unknown) => {
+      const msg = message as BrowserMessage
+      if (!msg.featureSettings)
+        return
+
+      ipLocationEnabled = msg.featureSettings.ipLocationEnabled
+      if (ipLocationEnabled && document.head)
+        initScripts()
+    })
+
+    if (!ipLocationEnabled)
+      return
+
     // 检查 head 是否已存在
     if (document.head) {
       initScripts()
@@ -12,7 +37,8 @@ const ipLocationContentScript = defineContentScript({
     const observer = new MutationObserver((_, obs) => {
       if (document.head) {
         obs.disconnect() // 停止观察
-        initScripts()
+        if (ipLocationEnabled)
+          initScripts()
       }
     })
 
@@ -22,6 +48,10 @@ const ipLocationContentScript = defineContentScript({
     })
 
     function initScripts() {
+      if (scriptsInjected)
+        return
+
+      scriptsInjected = true
       const proxyScript = document.createElement('script')
       // @ts-expect-error: 实际有
       proxyScript.src = browser.runtime.getURL('hook-vue3-proxy.js')

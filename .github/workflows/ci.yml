@@ -55,7 +55,7 @@ jobs:
         run: pnpm lint
 
       - name: Test
-        run: pnpm test -- --runInBand
+        run: pnpm run test -- --runInBand
 
       - name: Build
         run: pnpm build

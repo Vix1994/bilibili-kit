@@ -54,7 +54,7 @@ function processData(res: DanmuDataProps) {
     name_color: getReadableTextColor(name_color, background_color),
     price,
     message,
-    message_font_color,
+    message_font_color: getReadableTextColor(message_font_color, background_bottom_color),
     background_bottom_color,
     background_color,
     time,

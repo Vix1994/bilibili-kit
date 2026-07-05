@@ -50,4 +50,24 @@ describe('processData', () => {
 
     eventBus.unsubscribe(WS_SC_EVENT, listener)
   })
+
+  it('emits a readable message color when upstream colors have low contrast', () => {
+    const listener = jest.fn()
+    eventBus.subscribe(WS_SC_EVENT, listener)
+
+    processData({
+      ...testData,
+      data: {
+        ...testData.data,
+        background_bottom_color: '#FFF1C5',
+        message_font_color: '#00D1F1',
+      },
+    })
+
+    expect(listener).toHaveBeenCalledWith(expect.objectContaining({
+      message_font_color: '#333333',
+    }))
+
+    eventBus.unsubscribe(WS_SC_EVENT, listener)
+  })
 })
